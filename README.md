@@ -114,24 +114,34 @@ full `build` on every push to `main` and on every PR.
 
 ## Performance
 
-The fight scene is a single full-screen R3F canvas; the crowd (a fixed pool
-of instanced "people" and spark particles) plus the per-frame camera/zoom
-spring are the only things that can hurt frame time. To verify that on real
-hardware — the thing you can't do in CI — open the game with **`?perf=1`**
-in the URL:
+The fight scene is a single full-screen R3F canvas; the crowd (a pool of
+multi-mesh "people") and spark particles, plus the per-frame camera/zoom
+spring, are the main things that can hurt frame time.
+
+On mount, `FightScene` applies a two-tier draw cap from `src/game/perf-caps.mjs`
+(unit-tested in `scripts/perf-caps.test.mjs`):
+
+- **`high` tier (default / desktop):** 8 crowd members, 16 spark meshes.
+- **`low` tier:** 4 crowd members, 8 spark meshes.
+
+A device is classified as `low` when any of `hardwareConcurrency <= 4`,
+`deviceMemory <= 4`, or `innerWidth <= 480` (small phone) holds. This
+heuristic is deliberately coarse — the GPU renderer string isn't readable
+until after a WebGL context exists, so we stick to cheap platform signals
+rather than probing WebGL up front. Gameplay, physics, poses, and layout
+are unchanged across tiers.
+
+The dev-only **`?perf=1`** HUD still exists to verify frame time on real
+hardware — the thing you can't do in CI:
 
 ```
 http://localhost:8080/?perf=1
 ```
 
-A green readout appears top-left showing smoothed **fps** and **frame time**
+A coloured readout appears top-left showing smoothed **fps** and **frame time**
 (e.g. `61 fps · 16.4 ms`). It's dev-only, driven by the game loop, and renders
 nothing in a normal (non-`?perf=1`) session. The meter math lives in
 `src/game/perf.mjs` and is unit-tested in `scripts/perf.test.mjs`.
-
-Use it to measure the crowd/spark draw cost before tuning anything: if a
-device tier can't hold ~60 fps, the fix is a device-tier crowd/spark cap
-(see issue #7), not dropping the canvas.
 
 ## Layout
 
