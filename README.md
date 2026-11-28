@@ -54,14 +54,20 @@ Aiming uses pointer-lock — click the scene once to lock the mouse.
 On a coarse-pointer device, or a window narrower than 700 px, the touch
 layout takes over automatically (there is no toggle).
 
-| Action        | Input                                  |
-| ------------- | -------------------------------------- |
-| Move          | Left virtual stick                     |
-| Aim / look    | Drag anywhere on the scene             |
-| Zoom in / out | `+` / `−` buttons (bottom-right)       |
-| Shout         | `OI` button (bottom-right)             |
+| Action            | Input                                                    |
+| ----------------- | -------------------------------------------------------- |
+| Move              | Left virtual stick                                       |
+| Aim / look        | Drag anywhere on the scene (one finger)                  |
+| Tilt look (opt-in)| `LOOK` toggle (bottom-right, off by default)             |
+| Zoom in / out     | Two-finger pinch on the scene, or `+` / `−` (bottom-right) |
+| Shout             | `OI` button (bottom-right)                               |
 
-There is no sprint on touch.
+Tilt look uses `deviceorientation` and is strictly opt-in (default off). On
+iOS it asks for motion permission when toggled on; if permission is denied or
+the device does not expose orientation readings, it shows a short "not
+available" hint and stays off. Pinch-zoom and orientation math live in
+`src/game/touch.mjs` (unit-tested in `scripts/touch.test.mjs`). There is no
+sprint on touch.
 
 ### See it in action
 
