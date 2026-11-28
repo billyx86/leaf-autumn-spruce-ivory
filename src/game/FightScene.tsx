@@ -27,6 +27,7 @@ import {
   setLockTarget,
 } from "./input";
 import { frameMeter, isPerfEnabled } from "./perf.mjs";
+import { capsForTier, getDeviceTier } from "./perf-caps.mjs";
 import { tapeAudio } from "./audio";
 import { useTape, type TapePhase } from "./store";
 import { beginTape, finishTape, stampTape, lastReplay, keyAt, applyKeyToSim, advanceReplay, replayNow } from "./recorder";
@@ -38,14 +39,18 @@ function Loop({
   f1,
   crowd,
   sparks,
+  crowdCount,
+  sparkPoolSize,
 }: {
   f0: RefObject<THREE.Group | null>;
   f1: RefObject<THREE.Group | null>;
   crowd: MutableRefObject<(THREE.Group | null)[]>;
   sparks: MutableRefObject<(THREE.Mesh | null)[]>;
+  crowdCount: number;
+  sparkPoolSize: number;
 }) {
   const sparkPool = useRef(
-    Array.from({ length: 16 }, () => ({
+    Array.from({ length: sparkPoolSize }, () => ({
       x: 0,
       y: 0,
       z: 0,
@@ -156,20 +161,24 @@ function Loop({
 
     if (f0.current) applyFighterPose(f0.current, sim.f[0]);
     if (f1.current) applyFighterPose(f1.current, sim.f[1]);
-    crowd.current.forEach((g, i) => {
-      if (!g) return;
+    const crowdLimit = Math.min(crowdCount, CROWD.length, crowd.current.length);
+    for (let i = 0; i < crowdLimit; i += 1) {
+      const g = crowd.current[i];
+      if (!g) continue;
       const c = CROWD[i];
-      if (!c) return;
+      if (!c) continue;
       applyCrowdPose(g, sim.animTime, i, sim.crowdRecoil, c);
-    });
+    }
 
     const pool = sparkPool.current;
     if (sim.pendingHit && !lastHit.current) {
       lastHit.current = true;
       tapeAudio.punch(sim.pendingHit.heavy);
       tapeAudio.setCrowdHeat(sim.pendingHit.heavy ? 0.95 : 0.55);
-      for (let i = 0; i < 8; i += 1) {
-        const p = pool[i]!;
+      const burst = Math.min(8, pool.length);
+      for (let i = 0; i < burst; i += 1) {
+        const p = pool[i];
+        if (!p) continue;
         p.x = sim.pendingHit.x;
         p.y = 1.3;
         p.z = sim.pendingHit.z;
@@ -313,6 +322,10 @@ function CaptureCanvas() {
 export function FightScene() {
   const mats = useMemo(() => createMaterials(), []);
   const geos = useMemo(() => createGeos(), []);
+  const caps = useMemo(
+    () => capsForTier(typeof window === "undefined" ? "high" : getDeviceTier()),
+    [],
+  );
   const f0 = useRef<THREE.Group>(null);
   const f1 = useRef<THREE.Group>(null);
   const crowd = useRef<(THREE.Group | null)[]>([]);
@@ -357,7 +370,7 @@ export function FightScene() {
       <World mats={mats} sirens={sirens} />
       <Person ref={f0} mats={mats} geos={geos} shirt={mats.red} skin={mats.skin} />
       <Person ref={f1} mats={mats} geos={geos} shirt={mats.navy} skin={mats.skin2} />
-      {CROWD.map((c, i) => (
+      {CROWD.slice(0, caps.crowdCount).map((c, i) => (
         <Person
           key={i}
           ref={(el) => {
@@ -371,7 +384,7 @@ export function FightScene() {
           scale={c.scale}
         />
       ))}
-      {Array.from({ length: 16 }).map((_, i) => (
+      {Array.from({ length: caps.sparkPool }).map((_, i) => (
         <mesh
           key={i}
           ref={(el) => {
@@ -383,7 +396,14 @@ export function FightScene() {
           <boxGeometry args={[0.05, 0.05, 0.05]} />
         </mesh>
       ))}
-      <Loop f0={f0} f1={f1} crowd={crowd} sparks={sparks} />
+      <Loop
+        f0={f0}
+        f1={f1}
+        crowd={crowd}
+        sparks={sparks}
+        crowdCount={caps.crowdCount}
+        sparkPoolSize={caps.sparkPool}
+      />
       <CaptureCanvas />
     </Canvas>
   );
