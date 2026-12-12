@@ -109,11 +109,14 @@ zero.
 ## Tests
 
 Unit tests are plain `node --test` (no test framework) and live in
-`scripts/*.test.mjs`. They cover the platform head-injection / PWA-chrome
-logic (`grok-pwa-shared.mjs`, `grok-pwa-plugin.mjs`), brand/OG-card checks,
-and the PWA plugin. The test suite is designed to be hermetic — each test
-pins its own working directory so it is not affected by the app's real
-`src/lib/og/site.json`.
+`scripts/*.test.mjs`. They cover: head-injection / PWA-chrome logic
+(`grok-pwa-shared.mjs`, `grok-pwa-plugin.mjs`), brand/OG-card checks,
+the perf-cap tiers (`perf-caps.mjs` — low-tier classification and per-tier
+caps), the frame-time meter (`perf.mjs`), the touch-camera math
+(`touch.mjs` — pinch zoom, orientation look, breakout thresholds), and the
+browser-smoke verdict (`browser-smoke-verdict.mjs`). The test suite is
+designed to be hermetic — each test pins its own working directory so it is
+not affected by the app's real `src/lib/og/site.json`.
 
 CI (`.github/workflows/ci.yml`) runs `typecheck`, `lint`, `test` and a
 full `build` on every push to `main` and on every PR.
