@@ -48,6 +48,7 @@ Aiming uses pointer-lock — click the scene once to lock the mouse.
 | Zoom in / out  | Scroll up / down, or hold `Q` / `E`         |
 | Sprint         | Hold `Shift` (faster, but raises the crowd's panic) |
 | Shout          | `Space` (raises panic)                      |
+| Mute           | `M` (persists across sessions)              |
 
 ### Touch
 

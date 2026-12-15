@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Play } from "lucide-react";
+import { Play, Volume2, VolumeX } from "lucide-react";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { SignedIn, SignedOut, UserButton } from "@/lib/auth/gates";
 import { listTakes, saveTake, type SavedTake } from "@/lib/takes";
 import { fetchReplay, keepTapeLocal, uploadTape } from "@/lib/tape-client";
 import { readPendingTape } from "@/lib/tape-idb";
+import { tapeAudio } from "@/game/audio";
 import { lastReplay, lastTape } from "@/game/recorder";
 import { Button } from "@/components/ui/button";
 import { useTape } from "@/game/store";
@@ -15,6 +16,34 @@ import { playSavedTape, returnToMenu, startTake, stopPlayback, watchTape } from 
 import { lockPointer } from "@/game/input";
 import { TouchPad } from "./TouchPad";
 import { cn } from "@/lib/utils";
+
+function useMuted() {
+  const [muted, setMuted] = useState(() => tapeAudio.isMuted());
+  useEffect(() => tapeAudio.subscribeMute(setMuted), []);
+  return muted;
+}
+
+function MuteButton({ className }: { className?: string }) {
+  const muted = useMuted();
+  return (
+    <button
+      type="button"
+      aria-label={muted ? "Unmute sound" : "Mute sound"}
+      aria-pressed={muted}
+      title={muted ? "Unmute (M)" : "Mute (M)"}
+      onClick={() => {
+        tapeAudio.unlock();
+        tapeAudio.toggleMute();
+      }}
+      className={cn(
+        "inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface/80 text-fg hover:bg-elevated",
+        className,
+      )}
+    >
+      {muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+    </button>
+  );
+}
 
 function formatTime(t: number) {
   const s = Math.max(0, Math.floor(t));
@@ -136,7 +165,10 @@ function Menu() {
         <p className="font-mono text-[11px] tracking-[0.18em] text-muted uppercase">
           Outside The Blind Spot
         </p>
-        <AuthChip />
+        <div className="flex items-center gap-2">
+          <MuteButton />
+          <AuthChip />
+        </div>
       </div>
       <div className="max-w-xl">
         <p className="mb-2 font-mono text-xs tracking-[0.22em] text-muted uppercase">
@@ -171,6 +203,8 @@ function Menu() {
           <div>Zoom hunt</div>
           <div>Space / OI</div>
           <div>Shout</div>
+          <div>M</div>
+          <div>Mute</div>
         </dl>
         {takes.length > 0 ? (
           <div className="pointer-events-auto mt-6 max-w-sm">
@@ -234,7 +268,10 @@ function Hud() {
           <span>REC {formatTime(takeTime)}</span>
         </div>
         <span>{zoom.toFixed(1)}×</span>
-        <span className={cn(battery < 8 && "text-rec")}>{Math.round(battery)}%</span>
+        <div className="pointer-events-auto flex items-center gap-2">
+          <MuteButton className="h-9 w-9 border-fg/25 bg-bg/40 hover:bg-bg/70" />
+          <span className={cn(battery < 8 && "text-rec")}>{Math.round(battery)}%</span>
+        </div>
       </div>
       <div className="absolute top-1/2 right-6 h-32 w-1.5 -translate-y-1/2 overflow-hidden rounded-full bg-fg/15 sm:right-8">
         <div
@@ -428,13 +465,29 @@ export function Overlay() {
     );
   }, []);
 
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.code !== "KeyM" || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable=true]")) {
+        return;
+      }
+      e.preventDefault();
+      tapeAudio.unlock();
+      tapeAudio.toggleMute();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   return (
     <>
       {phase === "menu" ? <Menu /> : null}
       {phase === "playing" || phase === "replay" ? <Hud /> : null}
       {phase === "playing" && touch ? <TouchPad /> : null}
       {phase === "replay" ? (
-        <div className="pointer-events-auto absolute right-5 bottom-5 sm:right-8 sm:bottom-8">
+        <div className="pointer-events-auto absolute right-5 bottom-5 flex items-center gap-2 sm:right-8 sm:bottom-8">
+          <MuteButton />
           <Button variant="secondary" onClick={() => stopPlayback()}>
             Stop playback
           </Button>

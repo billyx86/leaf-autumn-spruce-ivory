@@ -8,7 +8,29 @@ type Handle = {
   stopCrowd: () => void;
   setCrowdHeat: (v: number) => void;
   siren: () => void;
+  isMuted: () => boolean;
+  setMuted: (muted: boolean) => void;
+  toggleMute: () => boolean;
+  subscribeMute: (listener: (muted: boolean) => void) => () => void;
 };
+
+const MUTE_KEY = "bad-angle-muted";
+
+function readStoredMute(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredMute(muted: boolean) {
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
 
 function makeNoise(ctx: AudioContext, seconds: number) {
   const n = Math.floor(ctx.sampleRate * seconds);
@@ -20,14 +42,41 @@ function makeNoise(ctx: AudioContext, seconds: number) {
 
 export function createTapeAudio(): Handle {
   let ctx: AudioContext | null = null;
+  let master: GainNode | null = null;
   let crowdGain: GainNode | null = null;
   let crowdSrc: AudioBufferSourceNode | null = null;
   let heat = 0.08;
+  let muted = false;
+  const listeners = new Set<(muted: boolean) => void>();
+
+  if (typeof window !== "undefined") {
+    muted = readStoredMute();
+  }
 
   function ensure() {
-    if (!ctx) ctx = new AudioContext();
+    if (!ctx) {
+      ctx = new AudioContext();
+      master = ctx.createGain();
+      master.gain.value = muted ? 0 : 1;
+      master.connect(ctx.destination);
+    }
     if (ctx.state === "suspended") void ctx.resume();
     return ctx;
+  }
+
+  function out() {
+    ensure();
+    return master!;
+  }
+
+  function notify() {
+    for (const listener of listeners) listener(muted);
+  }
+
+  function applyMute() {
+    if (master && ctx) {
+      master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03);
+    }
   }
 
   return {
@@ -44,7 +93,7 @@ export function createTapeAudio(): Handle {
       g.gain.setValueAtTime(0.08, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
       o.connect(g);
-      g.connect(ac.destination);
+      g.connect(out());
       o.start(t);
       o.stop(t + 0.1);
     },
@@ -59,7 +108,7 @@ export function createTapeAudio(): Handle {
       g.gain.setValueAtTime(heavy ? 0.42 : 0.24, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
       o.connect(g);
-      g.connect(ac.destination);
+      g.connect(out());
       o.start(t);
       o.stop(t + 0.17);
 
@@ -74,7 +123,7 @@ export function createTapeAudio(): Handle {
       ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
       src.connect(bp);
       bp.connect(ng);
-      ng.connect(ac.destination);
+      ng.connect(out());
       src.start(t);
     },
     whoa() {
@@ -88,7 +137,7 @@ export function createTapeAudio(): Handle {
       g.gain.setValueAtTime(0.07, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
       o.connect(g);
-      g.connect(ac.destination);
+      g.connect(out());
       o.start(t);
       o.stop(t + 0.22);
     },
@@ -105,7 +154,7 @@ export function createTapeAudio(): Handle {
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
       src.connect(lp);
       lp.connect(g);
-      g.connect(ac.destination);
+      g.connect(out());
       src.start(t);
     },
     startCrowd() {
@@ -121,7 +170,7 @@ export function createTapeAudio(): Handle {
       g.gain.value = heat;
       src.connect(lp);
       lp.connect(g);
-      g.connect(ac.destination);
+      g.connect(out());
       src.start();
       crowdSrc = src;
       crowdGain = g;
@@ -154,10 +203,29 @@ export function createTapeAudio(): Handle {
         g.gain.exponentialRampToValueAtTime(0.07, start + 0.04);
         g.gain.exponentialRampToValueAtTime(0.0001, start + 0.26);
         o.connect(g);
-        g.connect(ac.destination);
+        g.connect(out());
         o.start(start);
         o.stop(start + 0.28);
       }
+    },
+    isMuted() {
+      return muted;
+    },
+    setMuted(next) {
+      muted = next;
+      writeStoredMute(muted);
+      applyMute();
+      notify();
+    },
+    toggleMute() {
+      this.setMuted(!muted);
+      return muted;
+    },
+    subscribeMute(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
 }
