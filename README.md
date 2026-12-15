@@ -12,6 +12,8 @@ scroll / Q E, and shout. Takes are recorded and can be replayed from your
 > contract (how the app is generated and previewed in the isolated
 > builder). This README is for humans reading the repo directly.
 
+<!-- Test PR: harmless docs note for Project "Test PR" workflow validation. -->
+
 ## Stack
 
 - **React 19** + **TanStack Router / Start** (file-based routes, SSR)
